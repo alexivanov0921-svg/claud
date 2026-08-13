@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Business Empires</title>
+<style>
+:root {
+  --bg: #0a0e1a;
+  --panel: #121826;
+  --panel-2: #182034;
+  --border: #232c44;
+  --text: #e8ecf7;
+  --text-dim: #8791ac;
+  --cash: #34d399;
+  --cash-dim: #14382c;
+  --btc: #f6a935;
+  --btc-dim: #3a2a0f;
+  --accent: #6c8cff;
+  --radius: 14px;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  background: radial-gradient(circle at 20% -10%, #16213e 0%, var(--bg) 55%);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+  min-height: 100vh;
+  padding-bottom: 60px;
+}
+.container { max-width: 900px; margin: 0 auto; padding: 0 20px; }
+
+.topbar {
+  border-bottom: 1px solid var(--border);
+  padding: 18px 0;
+  position: sticky; top: 0; z-index: 10;
+  background: rgba(10,14,26,0.92);
+  backdrop-filter: blur(10px);
+}
+.topbar-inner { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px; }
+.title { font-size: 1.3rem; font-weight: 800; letter-spacing: -0.02em; display: flex; align-items: center; gap: 8px; }
+.title .emoji { font-size: 1.4rem; }
+
+.balances { display: flex; gap: 12px; }
+.balance {
+  display: flex; align-items: center; gap: 10px;
+  background: var(--panel); border: 1px solid var(--border);
+  border-radius: 999px; padding: 8px 16px 8px 10px;
+}
+.balance .dot { width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 1rem; }
+.balance.cash .dot { background: var(--cash-dim); }
+.balance.btc .dot { background: var(--btc-dim); }
+.balance strong { font-size: 1.05rem; }
+.balance span { display: block; font-size: 0.7rem; color: var(--text-dim); }
+.balance.cash strong { color: var(--cash); }
+.balance.btc strong { color: var(--btc); }
+
+.hero {
+  padding: 30px 0 10px;
+  display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 16px;
+}
+.hero-stat span { color: var(--text-dim); font-size: 0.82rem; }
+.hero-stat strong { font-size: 1.5rem; display: block; }
+.btc-ticker {
+  background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+  padding: 10px 16px; font-size: 0.88rem; color: var(--text-dim);
+}
+.btc-ticker strong { color: var(--btc); }
+.btc-ticker .up { color: var(--cash); }
+.btc-ticker .down { color: #f87171; }
+
+.tabs { display: flex; gap: 8px; margin: 24px 0 16px; }
+.tab {
+  padding: 10px 18px; border-radius: 999px; font-weight: 700; font-size: 0.9rem;
+  background: var(--panel); border: 1px solid var(--border); color: var(--text-dim);
+  cursor: pointer; transition: all 0.15s;
+}
+.tab.active.cash-tab { background: var(--cash-dim); color: var(--cash); border-color: var(--cash); }
+.tab.active.btc-tab { background: var(--btc-dim); color: var(--btc); border-color: var(--btc); }
+
+.panel { display: none; }
+.panel.active { display: block; }
+
+.biz-list { display: flex; flex-direction: column; gap: 10px; }
+.biz {
+  background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
+  padding: 16px 18px; display: grid; grid-template-columns: auto 1fr auto; gap: 16px; align-items: center;
+  transition: border-color 0.2s;
+}
+.biz.flash { border-color: var(--cash); }
+.biz-icon {
+  width: 46px; height: 46px; border-radius: 12px; background: var(--panel-2);
+  display: flex; align-items: center; justify-content: center; font-size: 1.4rem; flex-shrink: 0;
+}
+.biz-info h3 { font-size: 1rem; margin-bottom: 3px; }
+.biz-info .owned { font-size: 0.78rem; color: var(--text-dim); }
+.biz-info .income { font-size: 0.78rem; color: var(--cash); }
+.panel[data-currency="btc"] .biz-info .income { color: var(--btc); }
+.buy-btn {
+  padding: 10px 16px; border-radius: 10px; font-weight: 700; font-size: 0.85rem;
+  border: none; cursor: pointer; min-width: 110px; text-align: center;
+  background: var(--cash); color: #06251b;
+}
+.panel[data-currency="btc"] .buy-btn { background: var(--btc); color: #2c1c00; }
+.buy-btn:disabled { background: var(--panel-2); color: var(--text-dim); cursor: not-allowed; }
+.buy-btn small { display: block; font-weight: 600; opacity: 0.85; font-size: 0.72rem; }
+
+.convert {
+  margin-top: 26px; background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
+  padding: 20px;
+}
+.convert h3 { font-size: 1rem; margin-bottom: 14px; }
+.convert-row { display: flex; gap: 10px; flex-wrap: wrap; }
+.convert-row input {
+  flex: 1; min-width: 140px; background: var(--panel-2); border: 1px solid var(--border);
+  color: var(--text); border-radius: 10px; padding: 10px 12px; font-size: 0.95rem;
+}
+.convert-row button {
+  padding: 10px 18px; border-radius: 10px; font-weight: 700; border: none; cursor: pointer;
+  background: var(--accent); color: #fff; font-size: 0.85rem;
+}
+.convert-row button.sell { background: var(--btc); color: #2c1c00; }
+
+.toast {
+  position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(20px);
+  background: var(--panel); border: 1px solid var(--border); padding: 12px 20px; border-radius: 12px;
+  font-size: 0.9rem; opacity: 0; transition: all 0.25s; pointer-events: none;
+}
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+.reset-link { display: block; text-align: center; margin-top: 30px; color: var(--text-dim); font-size: 0.78rem; cursor: pointer; text-decoration: underline; }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="container topbar-inner">
+    <div class="title"><span class="emoji">🏙️</span> Business Empires</div>
+    <div class="balances">
+      <div class="balance cash"><div class="dot">💵</div><div><strong id="cashDisplay">$0</strong><span>Cash</span></div></div>
+      <div class="balance btc"><div class="dot">₿</div><div><strong id="btcDisplay">0.0000</strong><span>Bitcoin</span></div></div>
+    </div>
+  </div>
+</div>
+
+<div class="container">
+
+  <div class="hero">
+    <div class="hero-stat"><span>Net Worth</span><strong id="netWorth">$0</strong></div>
+    <div class="hero-stat"><span>Cash / sec</span><strong id="cashPerSec" style="color:var(--cash)">$0</strong></div>
+    <div class="hero-stat"><span>BTC / sec</span><strong id="btcPerSec" style="color:var(--btc)">0.0000</strong></div>
+    <div class="btc-ticker">BTC price: <strong id="btcPrice">$0</strong> <span id="btcChange"></span></div>
+  </div>
+
+  <div class="tabs">
+    <div class="tab active cash-tab" data-target="cashPanel">💵 Cash Businesses</div>
+    <div class="tab btc-tab" data-target="btcPanel">₿ Bitcoin Businesses</div>
+  </div>
+
+  <div class="panel active" id="cashPanel" data-currency="cash">
+    <div class="biz-list" id="cashList"></div>
+  </div>
+
+  <div class="panel" id="btcPanel" data-currency="btc">
+    <div class="biz-list" id="btcList"></div>
+  </div>
+
+  <div class="convert">
+    <h3>Exchange</h3>
+    <div class="convert-row">
+      <input type="number" id="convertAmount" placeholder="Amount">
+      <button id="buyBtc">Buy BTC with Cash</button>
+      <button id="sellBtc" class="sell">Sell BTC for Cash</button>
+    </div>
+  </div>
+
+  <div class="reset-link" id="resetLink">Reset game progress</div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const CASH_BUSINESSES = [
+  { id: 'lemonade', name: 'Lemonade Stand', emoji: '🍋', baseCost: 10, baseIncome: 1 },
+  { id: 'newspaper', name: 'Newspaper Route', emoji: '📰', baseCost: 100, baseIncome: 8 },
+  { id: 'carwash', name: 'Car Wash', emoji: '🚗', baseCost: 1100, baseIncome: 60 },
+  { id: 'coffee', name: 'Coffee Shop', emoji: '☕', baseCost: 12000, baseIncome: 480 },
+  { id: 'restaurant', name: 'Restaurant Chain', emoji: '🍽️', baseCost: 130000, baseIncome: 3600 },
+  { id: 'tech', name: 'Tech Startup', emoji: '💻', baseCost: 1400000, baseIncome: 32000 },
+  { id: 'realestate', name: 'Real Estate Firm', emoji: '🏢', baseCost: 20000000, baseIncome: 340000 },
+];
+
+const BTC_BUSINESSES = [
+  { id: 'miner', name: 'Mining Rig', emoji: '⛏️', baseCost: 0.05, baseIncome: 0.0008 },
+  { id: 'exchange', name: 'Crypto Exchange', emoji: '🔁', baseCost: 0.5, baseIncome: 0.009 },
+  { id: 'hedge', name: 'Crypto Hedge Fund', emoji: '📈', baseCost: 3, baseIncome: 0.06 },
+  { id: 'space', name: 'Space Venture', emoji: '🚀', baseCost: 20, baseIncome: 0.45 },
+];
+
+const GROWTH = 1.15;
+const SAVE_KEY = 'businessEmpiresSave';
+
+let state = {
+  cash: 100,
+  btc: 0,
+  btcPrice: 30000,
+  cashOwned: {},
+  btcOwned: {},
+  lastTick: Date.now(),
+};
+
+function loadState() {
+  let raw;
+  try {
+    raw = localStorage.getItem(SAVE_KEY);
+  } catch (e) {
+    return;
+  }
+  if (!raw) return;
+  try {
+    const saved = JSON.parse(raw);
+    const elapsedSec = Math.min((Date.now() - saved.lastTick) / 1000, 8 * 3600);
+    state = Object.assign(state, saved);
+    if (elapsedSec > 5) {
+      const offlineCash = cashPerSec() * elapsedSec;
+      const offlineBtc = btcPerSec() * elapsedSec;
+      state.cash += offlineCash;
+      state.btc += offlineBtc;
+      if (offlineCash > 0.01 || offlineBtc > 0.0001) {
+        showToast(`Welcome back! Earned ${formatCash(offlineCash)} and ${offlineBtc.toFixed(4)} BTC while away`);
+      }
+    }
+  } catch (e) {}
+}
+
+function saveState() {
+  state.lastTick = Date.now();
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+  } catch (e) {}
+}
+
+function costFor(biz, owned) {
+  return biz.baseCost * Math.pow(GROWTH, owned);
+}
+
+function cashPerSec() {
+  return CASH_BUSINESSES.reduce((sum, b) => sum + b.baseIncome * (state.cashOwned[b.id] || 0), 0);
+}
+
+function btcPerSec() {
+  return BTC_BUSINESSES.reduce((sum, b) => sum + b.baseIncome * (state.btcOwned[b.id] || 0), 0);
+}
+
+function formatCash(n) {
+  const sign = n < 0 ? '-' : '';
+  n = Math.abs(n);
+  if (n < 1000) return sign + '$' + n.toFixed(2);
+  const units = ['K', 'M', 'B', 'T', 'Qa', 'Qi'];
+  let u = -1;
+  while (n >= 1000 && u < units.length - 1) { n /= 1000; u++; }
+  return sign + '$' + n.toFixed(2) + units[u];
+}
+
+function formatBtc(n) {
+  return n.toFixed(4);
+}
+
+let toastTimer;
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 3200);
+}
+
+function buildRows(businesses, ownedMap, listEl, currency) {
+  businesses.forEach(biz => {
+    const row = document.createElement('div');
+    row.className = 'biz';
+    row.innerHTML = `
+      <div class="biz-icon">${biz.emoji}</div>
+      <div class="biz-info">
+        <h3>${biz.name}</h3>
+        <div class="owned">Owned: <span data-role="owned">0</span></div>
+        <div class="income">+<span data-role="income">0</span>/sec</div>
+      </div>
+      <button class="buy-btn" data-role="buy">Buy<small data-role="cost">$0</small></button>
+    `;
+    listEl.appendChild(row);
+    row.buyBtn = row.querySelector('[data-role="buy"]');
+    row.ownedEl = row.querySelector('[data-role="owned"]');
+    row.incomeEl = row.querySelector('[data-role="income"]');
+    row.costEl = row.querySelector('[data-role="cost"]');
+    row.buyBtn.addEventListener('click', () => buyBusiness(biz, ownedMap, currency, row));
+    biz._row = row;
+  });
+}
+
+function buyBusiness(biz, ownedMap, currency, row) {
+  const owned = ownedMap[biz.id] || 0;
+  const cost = costFor(biz, owned);
+  if (currency === 'cash') {
+    if (state.cash < cost) return;
+    state.cash -= cost;
+  } else {
+    if (state.btc < cost) return;
+    state.btc -= cost;
+  }
+  ownedMap[biz.id] = owned + 1;
+  row.classList.add('flash');
+  setTimeout(() => row.classList.remove('flash'), 300);
+  saveState();
+}
+
+function render() {
+  document.getElementById('cashDisplay').textContent = formatCash(state.cash);
+  document.getElementById('btcDisplay').textContent = formatBtc(state.btc) + ' ₿';
+  const netWorth = state.cash + state.btc * state.btcPrice;
+  document.getElementById('netWorth').textContent = formatCash(netWorth);
+  document.getElementById('cashPerSec').textContent = formatCash(cashPerSec()) + '/s';
+  document.getElementById('btcPerSec').textContent = formatBtc(btcPerSec()) + '/s';
+  document.getElementById('btcPrice').textContent = formatCash(state.btcPrice);
+
+  CASH_BUSINESSES.forEach(biz => {
+    const owned = state.cashOwned[biz.id] || 0;
+    const cost = costFor(biz, owned);
+    biz._row.ownedEl.textContent = owned;
+    biz._row.incomeEl.textContent = formatCash(biz.baseIncome * owned);
+    biz._row.costEl.textContent = formatCash(cost);
+    biz._row.buyBtn.disabled = state.cash < cost;
+  });
+
+  BTC_BUSINESSES.forEach(biz => {
+    const owned = state.btcOwned[biz.id] || 0;
+    const cost = costFor(biz, owned);
+    biz._row.ownedEl.textContent = owned;
+    biz._row.incomeEl.textContent = formatBtc(biz.baseIncome * owned);
+    biz._row.costEl.textContent = formatBtc(cost) + ' ₿';
+    biz._row.buyBtn.disabled = state.btc < cost;
+  });
+}
+
+let lastPrice = state.btcPrice;
+function tickBtcPrice() {
+  lastPrice = state.btcPrice;
+  const drift = (30000 - state.btcPrice) * 0.002;
+  const noise = (Math.random() - 0.5) * state.btcPrice * 0.01;
+  state.btcPrice = Math.max(1000, state.btcPrice + drift + noise);
+  const change = document.getElementById('btcChange');
+  if (state.btcPrice > lastPrice) {
+    change.textContent = '▲';
+    change.className = 'up';
+  } else if (state.btcPrice < lastPrice) {
+    change.textContent = '▼';
+    change.className = 'down';
+  }
+}
+
+let lastFrame = Date.now();
+function gameLoop() {
+  const now = Date.now();
+  const dt = (now - lastFrame) / 1000;
+  lastFrame = now;
+  state.cash += cashPerSec() * dt;
+  state.btc += btcPerSec() * dt;
+  render();
+}
+
+document.querySelectorAll('.tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+    tab.classList.add('active');
+    document.getElementById(tab.dataset.target).classList.add('active');
+  });
+});
+
+document.getElementById('buyBtc').addEventListener('click', () => {
+  const amt = parseFloat(document.getElementById('convertAmount').value);
+  if (!amt || amt <= 0 || amt > state.cash) { showToast('Enter a valid cash amount you can afford'); return; }
+  state.cash -= amt;
+  state.btc += amt / state.btcPrice;
+  document.getElementById('convertAmount').value = '';
+  showToast(`Converted ${formatCash(amt)} to BTC`);
+  saveState();
+});
+
+document.getElementById('sellBtc').addEventListener('click', () => {
+  const amt = parseFloat(document.getElementById('convertAmount').value);
+  if (!amt || amt <= 0 || amt > state.btc) { showToast('Enter a valid BTC amount you can afford'); return; }
+  state.btc -= amt;
+  state.cash += amt * state.btcPrice;
+  document.getElementById('convertAmount').value = '';
+  showToast(`Sold ${formatBtc(amt)} BTC for cash`);
+  saveState();
+});
+
+document.getElementById('resetLink').addEventListener('click', () => {
+  if (confirm('Reset all progress? This cannot be undone.')) {
+    localStorage.removeItem(SAVE_KEY);
+    location.reload();
+  }
+});
+
+buildRows(CASH_BUSINESSES, state.cashOwned, document.getElementById('cashList'), 'cash');
+buildRows(BTC_BUSINESSES, state.btcOwned, document.getElementById('btcList'), 'btc');
+loadState();
+render();
+setInterval(gameLoop, 200);
+setInterval(tickBtcPrice, 2000);
+setInterval(saveState, 5000);
+window.addEventListener('beforeunload', saveState);
+</script>
+</body>
+</html>

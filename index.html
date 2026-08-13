@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Automate — AI Automation for Growing Businesses</title>
+<style>
+:root {
+  --white: #ffffff;
+  --bg-soft: #f4f8ff;
+  --navy: #0b1e4d;
+  --blue-900: #12306b;
+  --blue-700: #1d4ed8;
+  --blue-600: #2f6bff;
+  --blue-100: #e3edff;
+  --blue-50: #f2f6ff;
+  --text: #1a2340;
+  --text-dim: #5b6584;
+  --border: #e1e8fb;
+  --radius: 16px;
+  --shadow: 0 10px 30px -12px rgba(29, 78, 216, 0.18);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  background: var(--white);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+  line-height: 1.55;
+}
+.container { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+a { color: inherit; text-decoration: none; }
+h1, h2, h3 { line-height: 1.15; font-weight: 800; color: var(--navy); letter-spacing: -0.02em; }
+img, svg { display: block; max-width: 100%; }
+
+/* Nav */
+.nav {
+  position: sticky; top: 0; z-index: 20;
+  background: rgba(255,255,255,0.9);
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--border);
+}
+.nav-inner { display: flex; align-items: center; justify-content: space-between; padding: 18px 24px; }
+.logo { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.3rem; color: var(--navy); }
+.logo-mark { width: 30px; height: 30px; }
+.nav nav { display: flex; align-items: center; gap: 30px; }
+.nav nav a { color: var(--text-dim); font-size: 0.95rem; font-weight: 600; transition: color 0.15s; }
+.nav nav a:hover { color: var(--blue-700); }
+.nav-cta {
+  background: var(--blue-700); color: var(--white) !important;
+  padding: 10px 20px; border-radius: 999px; font-weight: 700;
+}
+.nav-cta:hover { background: var(--blue-900); }
+
+/* Hero */
+.hero {
+  background: linear-gradient(180deg, var(--bg-soft) 0%, var(--white) 100%);
+  padding: 88px 0 60px;
+  overflow: hidden;
+}
+.hero-inner {
+  display: grid; grid-template-columns: 1.1fr 1fr; gap: 56px; align-items: center;
+}
+.eyebrow {
+  display: inline-flex; align-items: center; gap: 8px;
+  background: var(--blue-100); color: var(--blue-700);
+  font-size: 0.8rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase;
+  padding: 7px 14px; border-radius: 999px; margin-bottom: 20px;
+}
+.hero h1 { font-size: clamp(2.1rem, 4.2vw, 3.1rem); margin-bottom: 20px; }
+.hero h1 .accent { color: var(--blue-700); }
+.hero-sub { color: var(--text-dim); font-size: 1.1rem; max-width: 480px; margin-bottom: 32px; }
+.hero-actions { display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 30px; }
+.hero-stats { display: flex; gap: 32px; }
+.hero-stats div strong { display: block; font-size: 1.4rem; color: var(--navy); }
+.hero-stats div span { font-size: 0.85rem; color: var(--text-dim); }
+
+.btn {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 14px 26px; border-radius: 12px; font-weight: 700; font-size: 1rem;
+  transition: transform 0.15s, box-shadow 0.15s, background 0.15s;
+}
+.btn:hover { transform: translateY(-2px); }
+.btn-primary { background: var(--blue-700); color: var(--white); box-shadow: var(--shadow); }
+.btn-primary:hover { background: var(--blue-900); }
+.btn-secondary { background: var(--white); color: var(--navy); border: 1.5px solid var(--border); }
+.btn-secondary:hover { border-color: var(--blue-600); }
+
+/* Sections generic */
+section { padding: 84px 0; }
+.section-head { text-align: center; max-width: 620px; margin: 0 auto 52px; }
+.section-head h2 { font-size: clamp(1.7rem, 3vw, 2.3rem); margin-bottom: 14px; }
+.section-head p { color: var(--text-dim); font-size: 1.05rem; }
+
+/* Services */
+.services { background: var(--white); }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 22px; }
+.card {
+  background: var(--bg-soft); border: 1px solid var(--border);
+  border-radius: var(--radius); padding: 30px 26px;
+  transition: transform 0.15s, box-shadow 0.15s;
+}
+.card:hover { transform: translateY(-4px); box-shadow: var(--shadow); }
+.icon-wrap {
+  width: 52px; height: 52px; border-radius: 14px;
+  background: var(--blue-700); display: flex; align-items: center; justify-content: center;
+  margin-bottom: 18px;
+}
+.card h3 { font-size: 1.1rem; margin-bottom: 10px; }
+.card p { color: var(--text-dim); font-size: 0.95rem; }
+
+/* Examples */
+.examples { background: var(--blue-50); }
+.example-list { display: flex; flex-direction: column; gap: 18px; }
+.example {
+  background: var(--white); border: 1px solid var(--border); border-radius: var(--radius);
+  padding: 28px; display: grid; grid-template-columns: auto 1fr auto; gap: 22px; align-items: center;
+}
+.example-icon {
+  width: 56px; height: 56px; border-radius: 14px; background: var(--blue-100);
+  display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+}
+.example h3 { font-size: 1.05rem; margin-bottom: 6px; }
+.example p { color: var(--text-dim); font-size: 0.93rem; }
+.example .stat {
+  text-align: right; white-space: nowrap; padding-left: 12px;
+}
+.example .stat strong { display: block; color: var(--blue-700); font-size: 1.3rem; }
+.example .stat span { font-size: 0.78rem; color: var(--text-dim); }
+
+/* Process */
+.process { background: var(--white); }
+.steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 32px; position: relative; }
+.step-num {
+  width: 40px; height: 40px; border-radius: 50%;
+  background: var(--navy); color: var(--white);
+  display: flex; align-items: center; justify-content: center;
+  font-weight: 800; margin-bottom: 18px; font-size: 1.05rem;
+}
+.step h3 { font-size: 1.05rem; margin-bottom: 8px; }
+.step p { color: var(--text-dim); font-size: 0.95rem; }
+
+/* CTA */
+.cta {
+  background: linear-gradient(135deg, var(--blue-700), var(--navy));
+  color: var(--white); text-align: center; border-radius: 28px;
+  margin: 0 24px; padding: 70px 24px;
+}
+.cta h2 { color: var(--white); font-size: clamp(1.6rem, 3vw, 2.1rem); margin-bottom: 14px; }
+.cta p { color: #d7e2ff; margin-bottom: 32px; font-size: 1.05rem; }
+.cta .btn-primary { background: var(--white); color: var(--blue-900); box-shadow: none; }
+.cta .btn-primary:hover { background: var(--blue-100); }
+
+/* Footer */
+.footer {
+  padding: 40px 0; text-align: center; color: var(--text-dim); font-size: 0.85rem;
+}
+
+@media (max-width: 860px) {
+  .hero-inner { grid-template-columns: 1fr; }
+  .hero-art { order: -1; max-width: 340px; margin: 0 auto; }
+  .example { grid-template-columns: auto 1fr; }
+  .example .stat { grid-column: 1 / -1; text-align: left; padding-left: 78px; margin-top: -8px; }
+}
+@media (max-width: 640px) {
+  .nav nav { gap: 16px; }
+  .nav nav a:not(.nav-cta) { display: none; }
+  .hero-stats { gap: 22px; }
+}
+</style>
+</head>
+<body>
+
+<header class="nav">
+  <div class="container nav-inner">
+    <div class="logo">
+      <svg class="logo-mark" viewBox="0 0 32 32" fill="none">
+        <rect width="32" height="32" rx="9" fill="#1d4ed8"/>
+        <circle cx="11" cy="16" r="3" fill="#fff"/>
+        <circle cx="21" cy="10" r="3" fill="#fff" fill-opacity="0.6"/>
+        <circle cx="21" cy="22" r="3" fill="#fff" fill-opacity="0.6"/>
+        <path d="M13.5 15L18.5 11M13.5 17L18.5 21" stroke="#fff" stroke-width="1.4" stroke-linecap="round"/>
+      </svg>
+      Automate
+    </div>
+    <nav>
+      <a href="#services">Services</a>
+      <a href="#examples">Examples</a>
+      <a href="#process">Process</a>
+      <a href="#contact" class="nav-cta">Get a Free Audit</a>
+    </nav>
+  </div>
+</header>
+
+<section class="hero">
+  <div class="container hero-inner">
+    <div class="hero-copy">
+      <div class="eyebrow">AI Automation Agency</div>
+      <h1>Automate the busywork.<br>Grow what <span class="accent">actually matters</span>.</h1>
+      <p class="hero-sub">We design and build custom AI automations that handle repetitive tasks, answer customer questions instantly, and keep your data organized — so your team spends time on work that needs a human.</p>
+      <div class="hero-actions">
+        <a href="#contact" class="btn btn-primary">Book a Free Consultation</a>
+        <a href="#examples" class="btn btn-secondary">See real examples</a>
+      </div>
+      <div class="hero-stats">
+        <div><strong>10+ hrs</strong><span>saved per week, typical</span></div>
+        <div><strong>24/7</strong><span>automated coverage</span></div>
+        <div><strong>2–3 wks</strong><span>average build time</span></div>
+      </div>
+    </div>
+    <div class="hero-art">
+      <svg viewBox="0 0 420 380" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <rect x="10" y="30" width="400" height="320" rx="24" fill="#eef4ff"/>
+        <rect x="34" y="60" width="180" height="14" rx="7" fill="#c7d9ff"/>
+        <rect x="34" y="86" width="120" height="10" rx="5" fill="#dbe6ff"/>
+        <rect x="34" y="120" width="352" height="70" rx="14" fill="#ffffff" stroke="#dbe6ff" stroke-width="2"/>
+        <circle cx="64" cy="155" r="14" fill="#1d4ed8"/>
+        <path d="M58 155l4 4 8-9" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        <rect x="90" y="145" width="180" height="10" rx="5" fill="#e3edff"/>
+        <rect x="90" y="163" width="120" height="8" rx="4" fill="#eef4ff"/>
+        <rect x="34" y="204" width="170" height="120" rx="14" fill="#1d4ed8"/>
+        <circle cx="70" cy="240" r="16" fill="#ffffff" fill-opacity="0.9"/>
+        <path d="M62 240l6 6 12-13" stroke="#1d4ed8" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+        <rect x="34" y="272" width="170" height="8" rx="4" fill="#ffffff" fill-opacity="0.5"/>
+        <rect x="34" y="288" width="120" height="8" rx="4" fill="#ffffff" fill-opacity="0.35"/>
+        <rect x="216" y="204" width="170" height="120" rx="14" fill="#ffffff" stroke="#dbe6ff" stroke-width="2"/>
+        <circle cx="252" cy="240" r="30" fill="none" stroke="#1d4ed8" stroke-width="8" stroke-dasharray="140" stroke-dashoffset="35" stroke-linecap="round" transform="rotate(-90 252 240)"/>
+        <text x="252" y="245" text-anchor="middle" font-size="14" font-weight="700" fill="#12306b" font-family="inherit">76%</text>
+        <rect x="296" y="222" width="70" height="8" rx="4" fill="#e3edff"/>
+        <rect x="296" y="238" width="60" height="8" rx="4" fill="#eef4ff"/>
+        <circle cx="360" cy="90" r="26" fill="#1d4ed8" fill-opacity="0.12"/>
+        <circle cx="360" cy="90" r="10" fill="#1d4ed8"/>
+        <circle cx="38" cy="345" r="18" fill="#1d4ed8" fill-opacity="0.1"/>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<section class="services" id="services">
+  <div class="container">
+    <div class="section-head">
+      <h2>What we automate</h2>
+      <p>If it's repetitive, rule-based, or eating hours every week — it's probably automatable.</p>
+    </div>
+    <div class="cards">
+      <div class="card">
+        <div class="icon-wrap">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none"><path d="M4 12h4l3-8 4 16 3-8h2" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+        <h3>Workflow Automation</h3>
+        <p>Connect your tools so data moves itself — new leads, orders, and forms get routed, tagged, and actioned automatically.</p>
+      </div>
+      <div class="card">
+        <div class="icon-wrap">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none"><path d="M21 11.5a8.38 8.38 0 01-.9 3.8 8.5 8.5 0 01-7.6 4.7 8.38 8.38 0 01-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 01-.9-3.8 8.5 8.5 0 014.7-7.6 8.38 8.38 0 013.8-.9h.5a8.48 8.48 0 018 8v.5z" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+        <h3>AI Chat & Support</h3>
+        <p>A trained AI assistant that answers common customer questions instantly, 24/7, and hands off to a human when it matters.</p>
+      </div>
+      <div class="card">
+        <div class="icon-wrap">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none"><ellipse cx="12" cy="6" rx="8" ry="3" stroke="#fff" stroke-width="2"/><path d="M4 6v12c0 1.66 3.58 3 8 3s8-1.34 8-3V6M4 12c0 1.66 3.58 3 8 3s8-1.34 8-3" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>
+        </div>
+        <h3>Data & Reporting</h3>
+        <p>Stop copy-pasting into spreadsheets. We build pipelines that clean, combine, and summarize your data automatically.</p>
+      </div>
+      <div class="card">
+        <div class="icon-wrap">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none"><rect x="3" y="3" width="7" height="7" rx="1.5" stroke="#fff" stroke-width="2"/><rect x="14" y="3" width="7" height="7" rx="1.5" stroke="#fff" stroke-width="2"/><rect x="14" y="14" width="7" height="7" rx="1.5" stroke="#fff" stroke-width="2"/><rect x="3" y="14" width="7" height="7" rx="1.5" stroke="#fff" stroke-width="2"/></svg>
+        </div>
+        <h3>Custom Integrations</h3>
+        <p>Have a specific, messy, manual process? We'll design a custom automation around exactly how your business works.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="examples" id="examples">
+  <div class="container">
+    <div class="section-head">
+      <h2>Examples of the AI we build</h2>
+      <p>Illustrative examples of the kind of automations we deliver — every build is customized to the client.</p>
+    </div>
+    <div class="example-list">
+      <div class="example">
+        <div class="example-icon">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none"><path d="M21 11.5a8.38 8.38 0 01-.9 3.8 8.5 8.5 0 01-7.6 4.7 8.38 8.38 0 01-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 01-.9-3.8 8.5 8.5 0 014.7-7.6 8.38 8.38 0 013.8-.9h.5a8.48 8.48 0 018 8v.5z" stroke="#1d4ed8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+        <div>
+          <h3>Booking & FAQ Chatbot</h3>
+          <p>Example: a clinic's website assistant answers appointment, pricing, and hours questions instantly, and books directly into the calendar.</p>
+        </div>
+        <div class="stat"><strong>~200</strong><span>inquiries handled / mo</span></div>
+      </div>
+      <div class="example">
+        <div class="example-icon">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none"><path d="M4 12h4l3-8 4 16 3-8h2" stroke="#1d4ed8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+        <div>
+          <h3>Smart Lead Routing</h3>
+          <p>Example: new website leads are automatically categorized, scored, and assigned to the right rep — no manual sorting.</p>
+        </div>
+        <div class="stat"><strong>&lt;1 min</strong><span>lead response time</span></div>
+      </div>
+      <div class="example">
+        <div class="example-icon">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none"><rect x="4" y="3" width="16" height="18" rx="2" stroke="#1d4ed8" stroke-width="2"/><path d="M8 8h8M8 12h8M8 16h5" stroke="#1d4ed8" stroke-width="2" stroke-linecap="round"/></svg>
+        </div>
+        <div>
+          <h3>Automated Invoice Processing</h3>
+          <p>Example: incoming invoices are read automatically, key data extracted, and entered into accounting software with no manual typing.</p>
+        </div>
+        <div class="stat"><strong>~6 hrs</strong><span>saved / week</span></div>
+      </div>
+      <div class="example">
+        <div class="example-icon">
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none"><path d="M3 17l6-6 4 4 8-8" stroke="#1d4ed8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 7h7v7" stroke="#1d4ed8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+        <div>
+          <h3>Daily Auto-Reports</h3>
+          <p>Example: a morning summary pulls sales, inventory, and support data into one email — no dashboards to check manually.</p>
+        </div>
+        <div class="stat"><strong>0</strong><span>manual reports needed</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="process" id="process">
+  <div class="container">
+    <div class="section-head">
+      <h2>How it works</h2>
+      <p>A simple, transparent process from first call to launch.</p>
+    </div>
+    <div class="steps">
+      <div class="step">
+        <div class="step-num">1</div>
+        <h3>Free Audit</h3>
+        <p>We look at your current workflow and identify the highest-impact automation opportunities — no cost, no obligation.</p>
+      </div>
+      <div class="step">
+        <div class="step-num">2</div>
+        <h3>Build</h3>
+        <p>We design and build the automation around your existing tools, with regular check-ins so there are no surprises.</p>
+      </div>
+      <div class="step">
+        <div class="step-num">3</div>
+        <h3>Launch & Support</h3>
+        <p>We deploy it, train your team, and stay on to tune and support it as your business changes.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="cta-section" id="contact">
+  <div class="container">
+    <div class="cta">
+      <h2>Ready to get hours back every week?</h2>
+      <p>Tell us what's eating your time — we'll show you exactly how we'd automate it.</p>
+      <a href="mailto:hello@yourdomain.com?subject=Free%20Automation%20Audit" class="btn btn-primary">Email hello@yourdomain.com</a>
+    </div>
+  </div>
+</section>
+
+<footer class="footer">
+  <div class="container">
+    <p>&copy; 2026 Automate. All rights reserved.</p>
+  </div>
+</footer>
+
+</body>
+</html>
