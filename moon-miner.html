@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Moon Miner</title>
+<style>
+  html, body { margin: 0; padding: 0; overflow: hidden; background: #000; height: 100%; }
+  canvas { display: block; }
+  #crosshair {
+    position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    width: 18px; height: 18px; pointer-events: none; z-index: 5;
+  }
+  #crosshair::before, #crosshair::after {
+    content: ""; position: absolute; background: rgba(255,255,255,0.85);
+  }
+  #crosshair::before { top: 8px; left: 0; width: 18px; height: 2px; }
+  #crosshair::after { top: 0; left: 8px; width: 2px; height: 18px; }
+
+  #hud { position: fixed; inset: 0; pointer-events: none; font-family: -apple-system, "Segoe UI", sans-serif; z-index: 5; }
+
+  #hotbar {
+    position: absolute; bottom: 24px; left: 50%; transform: translateX(-50%);
+    display: flex; gap: 8px; pointer-events: none;
+  }
+  .slot {
+    width: 56px; height: 56px; border-radius: 8px;
+    background: rgba(10,10,14,0.55); border: 2px solid rgba(255,255,255,0.25);
+    display: flex; align-items: center; justify-content: center; flex-direction: column;
+    color: #fff; font-size: 0.65rem; font-weight: 700;
+  }
+  .slot.active { border-color: #ffd76a; background: rgba(255,215,106,0.18); }
+  .swatch { width: 26px; height: 26px; border-radius: 4px; margin-bottom: 4px; border: 1px solid rgba(0,0,0,0.3); }
+
+  #info {
+    position: absolute; top: 16px; left: 16px; color: #cfd6e6; font-size: 0.82rem;
+    background: rgba(10,10,14,0.5); padding: 10px 14px; border-radius: 10px; line-height: 1.6;
+    max-width: 260px;
+  }
+  #info b { color: #fff; }
+
+  #startOverlay {
+    position: fixed; inset: 0; background: rgba(3,3,8,0.92); color: #fff;
+    display: flex; align-items: center; justify-content: center; flex-direction: column;
+    z-index: 10; font-family: -apple-system, "Segoe UI", sans-serif; text-align: center; padding: 20px;
+  }
+  #startOverlay h1 { font-size: 2rem; margin-bottom: 10px; letter-spacing: -0.02em; }
+  #startOverlay p { color: #a9b2c8; max-width: 460px; margin-bottom: 24px; line-height: 1.6; }
+  #startOverlay button {
+    background: #6c8cff; color: #050810; border: none; padding: 14px 30px;
+    border-radius: 10px; font-weight: 700; font-size: 1rem; cursor: pointer;
+  }
+  #startOverlay button:hover { background: #88a3ff; }
+  .hint { font-size: 0.78rem; color: #7c869e; margin-top: 18px; }
+</style>
+</head>
+<body>
+
+<div id="startOverlay">
+  <h1>🌕 Moon Miner</h1>
+  <p>A low-gravity first-person mining sandbox. Dig up regolith, moonrock, ice, and ore, and build with them under an airless black sky.</p>
+  <button id="startBtn">Click to Start</button>
+  <div class="hint">WASD move &middot; Mouse look &middot; Space jump &middot; Left click mine &middot; Right click place &middot; 1-4 select block &middot; Esc release mouse</div>
+</div>
+
+<div id="crosshair"></div>
+<div id="hud">
+  <div id="info"><b>Moon Miner</b><br>Gravity: low (moon)<br>Left click: mine &middot; Right click: place</div>
+  <div id="hotbar"></div>
+</div>
+
+<script src="three.min.js"></script>
+<script>
+if (typeof THREE === "undefined") {
+  document.getElementById("startOverlay").innerHTML =
+    '<h1>&#9888; Could not load</h1><p>The 3D engine file (three.min.js) failed to load. ' +
+    'Make sure three.min.js is in the same folder as this HTML file, then reload the page.</p>';
+  throw new Error("THREE failed to load");
+}
+
+const BLOCKS = {
+  1: { name: "Regolith", color: 0xb9b0a4 },
+  2: { name: "Moonrock", color: 0x6d6a66 },
+  3: { name: "Ice",      color: 0xbfe6ff },
+  4: { name: "Ore",      color: 0xe0bf6a, metal: true },
+};
+const BLOCK_KEYS = [1, 2, 3, 4];
+
+const WORLD_W = 48, WORLD_D = 48, WORLD_H = 18;
+const GRAVITY = 6.2;
+const JUMP_SPEED = 6.2;
+const MOVE_SPEED = 5.2;
+const EYE_HEIGHT = 1.6;
+const REACH = 6;
+
+function idx(x, y, z) { return x + z * WORLD_W + y * WORLD_W * WORLD_D; }
+function inBounds(x, y, z) { return x >= 0 && x < WORLD_W && y >= 0 && y < WORLD_H && z >= 0 && z < WORLD_D; }
+
+const blocks = new Uint8Array(WORLD_W * WORLD_D * WORLD_H);
+const heightMap = new Int16Array(WORLD_W * WORLD_D);
+
+function getBlock(x, y, z) {
+  if (!inBounds(x, y, z)) return 0;
+  return blocks[idx(x, y, z)];
+}
+function setBlockRaw(x, y, z, v) {
+  if (!inBounds(x, y, z)) return;
+  blocks[idx(x, y, z)] = v;
+}
+
+const craters = [];
+(function makeCraters() {
+  let seed = 1337;
+  function rnd() { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }
+  for (let i = 0; i < 7; i++) {
+    craters.push({
+      x: rnd() * WORLD_W,
+      z: rnd() * WORLD_D,
+      r: 3 + rnd() * 7,
+      depth: 1.5 + rnd() * 3,
+      ice: rnd() > 0.6,
+    });
+  }
+})();
+
+function baseHeight(x, z) {
+  let h = 6 + Math.sin(x * 0.15) * 1.6 + Math.cos(z * 0.13) * 1.6 + Math.sin((x + z) * 0.07) * 1.2;
+  for (const c of craters) {
+    const dx = x - c.x, dz = z - c.z;
+    const d = Math.sqrt(dx * dx + dz * dz);
+    if (d < c.r) {
+      const t = d / c.r;
+      const dip = c.depth * (1 - t * t);
+      h -= dip;
+      if (t > 0.75) h += (t - 0.75) * 4 * 1.2;
+    }
+  }
+  return h;
+}
+
+function recomputeColumn(x, z) {
+  const targetH = Math.max(1, Math.round(baseHeight(x, z)));
+  let top = -1;
+  for (let y = WORLD_H - 1; y >= 0; y--) {
+    if (getBlock(x, y, z) !== 0) { top = y; break; }
+  }
+  heightMap[x + z * WORLD_W] = top + 1;
+  return top + 1;
+}
+
+function generateWorld() {
+  let seed = 99;
+  function rnd() { seed = (seed * 48271) % 2147483647; return (seed - 1) / 2147483646; }
+  for (let x = 0; x < WORLD_W; x++) {
+    for (let z = 0; z < WORLD_D; z++) {
+      const h = Math.max(1, Math.round(baseHeight(x, z)));
+      let isIceColumn = false;
+      for (const c of craters) {
+        const dx = x - c.x, dz = z - c.z;
+        if (c.ice && Math.sqrt(dx * dx + dz * dz) < c.r * 0.4) isIceColumn = true;
+      }
+      for (let y = 0; y < h; y++) {
+        let t = 2;
+        if (y >= h - 1) t = 1;
+        if (isIceColumn && y >= h - 2) t = 3;
+        if (y < h - 3 && rnd() < 0.02) t = 4;
+        setBlockRaw(x, y, z, t);
+      }
+      heightMap[x + z * WORLD_W] = h;
+    }
+  }
+}
+generateWorld();
+
+function terrainHeightAt(x, z) {
+  x = Math.max(0, Math.min(WORLD_W - 1, Math.floor(x)));
+  z = Math.max(0, Math.min(WORLD_D - 1, Math.floor(z)));
+  return heightMap[x + z * WORLD_W];
+}
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x000003);
+
+const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 600);
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+document.body.appendChild(renderer.domElement);
+
+const ambient = new THREE.AmbientLight(0x33344a, 0.55);
+scene.add(ambient);
+const sun = new THREE.DirectionalLight(0xfff2d9, 1.6);
+sun.position.set(120, 90, -60);
+scene.add(sun);
+
+const sunMesh = new THREE.Mesh(
+  new THREE.SphereGeometry(6, 16, 16),
+  new THREE.MeshBasicMaterial({ color: 0xfff6e0 })
+);
+sunMesh.position.copy(sun.position).multiplyScalar(2.2);
+scene.add(sunMesh);
+
+const earth = new THREE.Mesh(
+  new THREE.SphereGeometry(14, 24, 24),
+  new THREE.MeshBasicMaterial({ color: 0x2f6fe0 })
+);
+earth.position.set(-160, 70, -220);
+scene.add(earth);
+const earthGlow = new THREE.Mesh(
+  new THREE.SphereGeometry(16, 24, 24),
+  new THREE.MeshBasicMaterial({ color: 0x6fa8ff, transparent: true, opacity: 0.25 })
+);
+earthGlow.position.copy(earth.position);
+scene.add(earthGlow);
+
+const starGeo = new THREE.BufferGeometry();
+const starCount = 2200;
+const starPos = new Float32Array(starCount * 3);
+for (let i = 0; i < starCount; i++) {
+  const r = 350 + Math.random() * 100;
+  const theta = Math.random() * Math.PI * 2;
+  const phi = Math.acos(Math.random() * 2 - 1);
+  starPos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+  starPos[i * 3 + 1] = Math.abs(r * Math.cos(phi));
+  starPos[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+}
+starGeo.setAttribute("position", new THREE.BufferAttribute(starPos, 3));
+const stars = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 1.4, sizeAttenuation: false }));
+scene.add(stars);
+
+const materials = {};
+for (const key of BLOCK_KEYS) {
+  const b = BLOCKS[key];
+  materials[key] = b.metal
+    ? new THREE.MeshStandardMaterial({ color: b.color, metalness: 0.75, roughness: 0.3 })
+    : new THREE.MeshLambertMaterial({ color: b.color });
+}
+const cubeGeo = new THREE.BoxGeometry(1, 1, 1);
+
+let instancedMeshes = {};
+function isVisible(x, y, z) {
+  return getBlock(x + 1, y, z) === 0 || getBlock(x - 1, y, z) === 0 ||
+         getBlock(x, y + 1, z) === 0 || getBlock(x, y - 1, z) === 0 ||
+         getBlock(x, y, z + 1) === 0 || getBlock(x, y, z - 1) === 0;
+}
+
+function rebuildMeshes() {
+  for (const key in instancedMeshes) {
+    scene.remove(instancedMeshes[key]);
+    instancedMeshes[key].geometry.dispose();
+  }
+  instancedMeshes = {};
+
+  const buckets = {};
+  for (const k of BLOCK_KEYS) buckets[k] = [];
+
+  for (let x = 0; x < WORLD_W; x++) {
+    for (let z = 0; z < WORLD_D; z++) {
+      for (let y = 0; y < WORLD_H; y++) {
+        const t = getBlock(x, y, z);
+        if (t === 0) continue;
+        if (!isVisible(x, y, z)) continue;
+        buckets[t].push([x, y, z]);
+      }
+    }
+  }
+
+  const dummy = new THREE.Object3D();
+  for (const key of BLOCK_KEYS) {
+    const list = buckets[key];
+    if (list.length === 0) continue;
+    const mesh = new THREE.InstancedMesh(cubeGeo, materials[key], list.length);
+    for (let i = 0; i < list.length; i++) {
+      const [x, y, z] = list[i];
+      dummy.position.set(x + 0.5, y + 0.5, z + 0.5);
+      dummy.updateMatrix();
+      mesh.setMatrixAt(i, dummy.matrix);
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+    scene.add(mesh);
+    instancedMeshes[key] = mesh;
+  }
+}
+rebuildMeshes();
+
+const player = {
+  x: WORLD_W / 2, z: WORLD_D / 2, y: 0,
+  velY: 0, grounded: true,
+  yaw: 0, pitch: 0,
+};
+player.y = terrainHeightAt(player.x, player.z) + EYE_HEIGHT;
+camera.position.set(player.x, player.y, player.z);
+
+let selectedBlock = 1;
+function renderHotbar() {
+  const bar = document.getElementById("hotbar");
+  bar.innerHTML = "";
+  BLOCK_KEYS.forEach((key, i) => {
+    const b = BLOCKS[key];
+    const slot = document.createElement("div");
+    slot.className = "slot" + (key === selectedBlock ? " active" : "");
+    slot.innerHTML = `<div class="swatch" style="background:#${b.color.toString(16).padStart(6,"0")}"></div>${i + 1}`;
+    bar.appendChild(slot);
+  });
+}
+renderHotbar();
+
+const keys = {};
+window.addEventListener("keydown", (e) => {
+  keys[e.code] = true;
+  if (e.code >= "Digit1" && e.code <= "Digit4") {
+    selectedBlock = BLOCK_KEYS[parseInt(e.code.slice(-1)) - 1];
+    renderHotbar();
+  }
+});
+window.addEventListener("keyup", (e) => { keys[e.code] = false; });
+
+const startOverlay = document.getElementById("startOverlay");
+const startBtn = document.getElementById("startBtn");
+let locked = false;
+
+startBtn.addEventListener("click", () => {
+  const result = renderer.domElement.requestPointerLock();
+  if (result && result.catch) result.catch(() => {});
+});
+document.addEventListener("pointerlockchange", () => {
+  locked = document.pointerLockElement === renderer.domElement;
+  startOverlay.style.display = locked ? "none" : "flex";
+});
+
+document.addEventListener("mousemove", (e) => {
+  if (!locked) return;
+  player.yaw -= e.movementX * 0.0022;
+  player.pitch -= e.movementY * 0.0022;
+  player.pitch = Math.max(-Math.PI / 2 + 0.05, Math.min(Math.PI / 2 - 0.05, player.pitch));
+});
+
+function raycastVoxel(origin, dir, maxDist) {
+  let x = Math.floor(origin.x), y = Math.floor(origin.y), z = Math.floor(origin.z);
+  const stepX = dir.x > 0 ? 1 : -1, stepY = dir.y > 0 ? 1 : -1, stepZ = dir.z > 0 ? 1 : -1;
+  const tDeltaX = dir.x !== 0 ? Math.abs(1 / dir.x) : Infinity;
+  const tDeltaY = dir.y !== 0 ? Math.abs(1 / dir.y) : Infinity;
+  const tDeltaZ = dir.z !== 0 ? Math.abs(1 / dir.z) : Infinity;
+  function initT(o, s, d, step) {
+    if (d === 0) return Infinity;
+    const boundary = step > 0 ? Math.floor(o) + 1 : Math.ceil(o) - 1;
+    return (boundary - o) / d;
+  }
+  let tMaxX = initT(origin.x, x, dir.x, stepX);
+  let tMaxY = initT(origin.y, y, dir.y, stepY);
+  let tMaxZ = initT(origin.z, z, dir.z, stepZ);
+  let dist = 0, prev = { x, y, z };
+  while (dist < maxDist) {
+    prev = { x, y, z };
+    if (tMaxX < tMaxY && tMaxX < tMaxZ) { x += stepX; dist = tMaxX; tMaxX += tDeltaX; }
+    else if (tMaxY < tMaxZ) { y += stepY; dist = tMaxY; tMaxY += tDeltaY; }
+    else { z += stepZ; dist = tMaxZ; tMaxZ += tDeltaZ; }
+    if (getBlock(x, y, z) !== 0) return { hit: true, x, y, z, prev };
+  }
+  return { hit: false };
+}
+
+function affectedColumns(x, z) {
+  recomputeColumn(x, z);
+}
+
+renderer.domElement.addEventListener("mousedown", (e) => {
+  if (!locked) return;
+  const dir = new THREE.Vector3();
+  camera.getWorldDirection(dir);
+  const res = raycastVoxel(camera.position, dir, REACH);
+  if (!res.hit) return;
+  if (e.button === 0) {
+    setBlockRaw(res.x, res.y, res.z, 0);
+    affectedColumns(res.x, res.z);
+    rebuildMeshes();
+  } else if (e.button === 2) {
+    const p = res.prev;
+    if (inBounds(p.x, p.y, p.z)) {
+      const dx = p.x + 0.5 - player.x, dz = p.z + 0.5 - player.z, dy = p.y + 0.5 - player.y;
+      if (dx * dx + dy * dy + dz * dz > 0.6) {
+        setBlockRaw(p.x, p.y, p.z, selectedBlock);
+        affectedColumns(p.x, p.z);
+        rebuildMeshes();
+      }
+    }
+  }
+});
+renderer.domElement.addEventListener("contextmenu", (e) => e.preventDefault());
+
+let lastTime = performance.now();
+function animate() {
+  requestAnimationFrame(animate);
+  const now = performance.now();
+  const dt = Math.min(0.05, (now - lastTime) / 1000);
+  lastTime = now;
+
+  if (locked) {
+    const forward = (keys["KeyW"] ? 1 : 0) - (keys["KeyS"] ? 1 : 0);
+    const strafe = (keys["KeyD"] ? 1 : 0) - (keys["KeyA"] ? 1 : 0);
+    const sinYaw = Math.sin(player.yaw), cosYaw = Math.cos(player.yaw);
+
+    let moveX = 0, moveZ = 0;
+    if (forward !== 0 || strafe !== 0) {
+      const len = Math.hypot(forward, strafe) || 1;
+      const fx = -sinYaw * forward, fz = -cosYaw * forward;
+      const sx = cosYaw * strafe, sz = -sinYaw * strafe;
+      moveX = (fx + sx) / len * MOVE_SPEED * dt;
+      moveZ = (fz + sz) / len * MOVE_SPEED * dt;
+    }
+
+    const targetX = player.x + moveX, targetZ = player.z + moveZ;
+    const curH = terrainHeightAt(player.x, player.z);
+    const newHX = terrainHeightAt(targetX, player.z);
+    const newHZ = terrainHeightAt(player.x, targetZ);
+    if (newHX - curH <= 1.05) player.x = Math.max(0.6, Math.min(WORLD_W - 0.6, targetX));
+    if (newHZ - curH <= 1.05) player.z = Math.max(0.6, Math.min(WORLD_D - 0.6, targetZ));
+
+    const groundH = terrainHeightAt(player.x, player.z);
+    if (player.grounded && keys["Space"]) {
+      player.velY = JUMP_SPEED;
+      player.grounded = false;
+    }
+    player.velY -= GRAVITY * dt;
+    player.y += player.velY * dt;
+    const feetTarget = groundH + EYE_HEIGHT;
+    if (player.y <= feetTarget) {
+      player.y = feetTarget;
+      player.velY = 0;
+      player.grounded = true;
+    }
+
+    camera.position.set(player.x, player.y, player.z);
+    camera.rotation.order = "YXZ";
+    camera.rotation.y = player.yaw;
+    camera.rotation.x = player.pitch;
+  }
+
+  renderer.render(scene, camera);
+}
+animate();
+
+window.addEventListener("resize", () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+</script>
+</body>
+</html>
