@@ -1,0 +1,704 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sky Voyage</title>
+<style>
+  html, body { margin: 0; padding: 0; overflow: hidden; background: #000; height: 100%; }
+  canvas { display: block; }
+  * { font-family: -apple-system, "Segoe UI", sans-serif; }
+
+  #hud { position: fixed; inset: 0; pointer-events: none; z-index: 5; color: #fff; }
+  .panel { background: rgba(8,14,26,0.55); border: 1px solid rgba(255,255,255,0.15); border-radius: 10px; backdrop-filter: blur(4px); }
+
+  #flightHud { position: absolute; top: 18px; left: 18px; padding: 12px 16px; }
+  #flightHud .row { font-size: 0.82rem; color: #cfe0ff; margin: 3px 0; display: flex; justify-content: space-between; gap: 18px; }
+  #flightHud .row b { color: #fff; font-variant-numeric: tabular-nums; }
+
+  #compass { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); padding: 8px 22px; text-align: center; }
+  #compass .deg { font-size: 1.1rem; font-weight: 800; }
+  #compass .lbl { font-size: 0.65rem; color: #9db2d9; letter-spacing: 0.08em; }
+
+  #throttleBar { position: absolute; bottom: 26px; left: 24px; width: 26px; height: 140px; padding: 4px; display: flex; flex-direction: column-reverse; }
+  #throttleFill { width: 100%; background: linear-gradient(0deg, #ffb547, #ff7847); border-radius: 4px; transition: height 0.1s; }
+  #throttleLabel { position: absolute; bottom: -20px; left: 0; width: 100%; text-align: center; font-size: 0.62rem; color: #cfe0ff; }
+
+  #missionText {
+    position: absolute; top: 90px; left: 50%; transform: translateX(-50%);
+    font-size: 0.85rem; color: #ffd76a; text-shadow: 0 2px 6px rgba(0,0,0,0.8); text-align: center;
+    opacity: 0; transition: opacity 1s;
+  }
+  #missionText.show { opacity: 1; }
+
+  #modeHint { position: absolute; bottom: 20px; right: 24px; font-size: 0.72rem; color: #9db2d9; text-align: right; line-height: 1.5; }
+
+  #cabinPrompt {
+    position: absolute; bottom: 90px; left: 50%; transform: translateX(-50%);
+    padding: 8px 18px; font-size: 0.85rem; opacity: 0; transition: opacity 0.2s;
+  }
+  #cabinPrompt.show { opacity: 1; }
+
+  #dialogueBox {
+    position: absolute; bottom: 150px; left: 50%; transform: translateX(-50%);
+    padding: 16px 22px; max-width: 420px; text-align: center; opacity: 0; transition: opacity 0.3s;
+  }
+  #dialogueBox.show { opacity: 1; }
+  #dialogueBox .name { font-size: 0.72rem; color: #ffd76a; font-weight: 700; margin-bottom: 6px; letter-spacing: 0.04em; }
+  #dialogueBox .line { font-size: 0.9rem; color: #eef; }
+
+  #crosshair {
+    position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    width: 6px; height: 6px; border-radius: 50%; background: rgba(255,255,255,0.7); z-index: 5;
+    display: none;
+  }
+
+  #startOverlay, #endOverlay {
+    position: fixed; inset: 0; background: radial-gradient(circle at 50% 30%, #142042 0%, #050810 75%); color: #fff;
+    display: flex; align-items: center; justify-content: center; flex-direction: column;
+    z-index: 10; text-align: center; padding: 20px;
+  }
+  #endOverlay { display: none; }
+  h1 { font-size: 2.1rem; margin-bottom: 10px; letter-spacing: -0.02em; }
+  #startOverlay p, #endOverlay p { color: #a9b6d9; max-width: 480px; margin-bottom: 22px; line-height: 1.7; font-size: 1rem; }
+  button.primary {
+    background: #3a6df0; color: #fff; border: none; padding: 14px 32px;
+    border-radius: 10px; font-weight: 700; font-size: 1rem; cursor: pointer;
+  }
+  button.primary:hover { background: #578bff; }
+  .hint { font-size: 0.78rem; color: #6c7999; margin-top: 20px; line-height: 1.7; }
+  #errorBox { color: #ff8a80; font-size: 0.85rem; margin-top: 16px; max-width: 460px; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+
+<div id="startOverlay">
+  <h1>✈️ Sky Voyage</h1>
+  <p>Fly your plane across the open sea to the far island and land safely. Walk the cabin between checks and talk to your crew.</p>
+  <button class="primary" id="startBtn">Start Flight</button>
+  <div class="hint">
+    Flying: A/D turn left/right &middot; W/S dive/climb &middot; Shift/Space throttle up/down &middot; C toggle cabin<br>
+    Cabin: WASD move &middot; Mouse look &middot; E talk &middot; C back to cockpit
+  </div>
+  <div id="errorBox"></div>
+</div>
+
+<div id="endOverlay">
+  <h1 id="endTitle">Landed Safely</h1>
+  <p id="endStats"></p>
+  <button class="primary" id="restartBtn">Fly Again</button>
+</div>
+
+<div id="crosshair"></div>
+<div id="hud">
+  <div id="flightHud" class="panel">
+    <div class="row"><span>Altitude</span><b id="altVal">0</b></div>
+    <div class="row"><span>Airspeed</span><b id="spdVal">0</b></div>
+    <div class="row"><span>Distance</span><b id="distVal">0</b></div>
+  </div>
+  <div id="compass" class="panel"><div class="deg" id="hdgVal">000°</div><div class="lbl">HEADING</div></div>
+  <div id="throttleBar" class="panel"><div id="throttleFill" style="height:0%"></div><div id="throttleLabel">THR</div></div>
+  <div id="missionText">Fly to the island beacon and land on the runway.</div>
+  <div id="modeHint">C — toggle cockpit / cabin</div>
+  <div id="cabinPrompt" class="panel"></div>
+  <div id="dialogueBox" class="panel"><div class="name" id="dlgName"></div><div class="line" id="dlgLine"></div></div>
+</div>
+
+<script>
+window.addEventListener("error", (e) => {
+  const box = document.getElementById("errorBox");
+  if (box) box.textContent = "Error: " + e.message;
+  document.getElementById("startOverlay").style.display = "flex";
+});
+</script>
+<script src="three.min.js"></script>
+<script>
+if (typeof THREE === "undefined") {
+  document.getElementById("errorBox").textContent =
+    "Could not load three.min.js. Make sure three.min.js is in the same folder as this HTML file.";
+} else {
+  runGame();
+}
+
+function runGame() {
+
+// ---------- basic setup ----------
+const flightScene = new THREE.Scene();
+const cabinScene = new THREE.Scene();
+cabinScene.background = new THREE.Color(0x0c0e14);
+
+const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.1, 9000);
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+document.body.appendChild(renderer.domElement);
+
+// ---------- canvas texture helpers (fully self-contained, no external files) ----------
+function makeRadialTexture(inner, outer, size) {
+  const c = document.createElement("canvas");
+  c.width = c.height = size;
+  const ctx = c.getContext("2d");
+  const g = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+  g.addColorStop(0, inner);
+  g.addColorStop(1, outer);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, size, size);
+  return new THREE.CanvasTexture(c);
+}
+
+// ---------- sky ----------
+const skyGeo = new THREE.SphereGeometry(4500, 24, 16);
+const skyColors = [];
+const posAttr = skyGeo.getAttribute("position");
+const topColor = new THREE.Color(0x1c56c9);
+const bottomColor = new THREE.Color(0xcfe6ff);
+for (let i = 0; i < posAttr.count; i++) {
+  const y = posAttr.getY(i) / 4500;
+  const t = THREE.MathUtils.clamp((y + 0.15) / 0.9, 0, 1);
+  const c = bottomColor.clone().lerp(topColor, t);
+  skyColors.push(c.r, c.g, c.b);
+}
+skyGeo.setAttribute("color", new THREE.Float32BufferAttribute(skyColors, 3));
+const skyMat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false });
+const sky = new THREE.Mesh(skyGeo, skyMat);
+flightScene.add(sky);
+flightScene.fog = new THREE.Fog(0xbfe0ff, 400, 3600);
+
+const sunTex = makeRadialTexture("rgba(255,250,230,1)", "rgba(255,250,230,0)", 256);
+const sunSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: sunTex, transparent: true, depthWrite: false }));
+sunSprite.scale.set(900, 900, 1);
+sunSprite.position.set(-1800, 1100, -1600);
+flightScene.add(sunSprite);
+const sunLight = new THREE.DirectionalLight(0xfff3d8, 1.4);
+sunLight.position.copy(sunSprite.position);
+flightScene.add(sunLight);
+flightScene.add(new THREE.AmbientLight(0x9fb6d9, 0.65));
+
+// ---------- clouds ----------
+const cloudTex = makeRadialTexture("rgba(255,255,255,0.9)", "rgba(255,255,255,0)", 128);
+const clouds = [];
+(function makeClouds() {
+  let seed = 7;
+  function rnd() { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }
+  for (let i = 0; i < 90; i++) {
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTex, transparent: true, opacity: 0.85, depthWrite: false }));
+    const scale = 60 + rnd() * 140;
+    s.scale.set(scale, scale * 0.55, 1);
+    s.position.set((rnd() - 0.5) * 3600, 120 + rnd() * 500, (rnd() - 1.1) * 2900);
+    flightScene.add(s);
+    clouds.push({ sprite: s, drift: 4 + rnd() * 8 });
+  }
+})();
+
+// ---------- ocean ----------
+const OCEAN_SIZE = 8000, OCEAN_SEG = 100;
+const oceanGeo = new THREE.PlaneGeometry(OCEAN_SIZE, OCEAN_SIZE, OCEAN_SEG, OCEAN_SEG);
+oceanGeo.rotateX(-Math.PI / 2);
+const oceanBase = new Float32Array(oceanGeo.getAttribute("position").array);
+const oceanMat = new THREE.MeshPhongMaterial({ color: 0x1c6fb0, shininess: 90, specular: 0x9fd0ff, transparent: true, opacity: 0.92 });
+const ocean = new THREE.Mesh(oceanGeo, oceanMat);
+flightScene.add(ocean);
+
+// ---------- islands ----------
+function islandHeightAt(dist, radius, flatR, peak) {
+  if (dist >= radius) return 0;
+  if (dist <= flatR) return 0.4;
+  const t = (dist - flatR) / (radius - flatR);
+  return 0.4 + Math.sin(t * Math.PI) * peak;
+}
+
+function colorForHeight(h, peak) {
+  if (h < 0.7) return new THREE.Color(0xdcd0a0);
+  const t = THREE.MathUtils.clamp((h - 0.7) / (peak + 0.4), 0, 1);
+  const green = new THREE.Color(0x4c8c4a);
+  const brown = new THREE.Color(0x7a6248);
+  const gray = new THREE.Color(0xb9b9bf);
+  if (t < 0.55) return green.clone().lerp(brown, t / 0.55);
+  return brown.clone().lerp(gray, (t - 0.55) / 0.45);
+}
+
+function makeIsland(cx, cz, radius, flatR, peak, seed, hasRunway) {
+  const rings = 10, segs = 20;
+  const positions = [], colors = [], indices = [];
+  function rnd(i) { const s = Math.sin(i * 12.9898 + seed * 78.233) * 43758.5453; return s - Math.floor(s); }
+  for (let r = 0; r <= rings; r++) {
+    const dist = (r / rings) * radius;
+    for (let s = 0; s <= segs; s++) {
+      const ang = (s / segs) * Math.PI * 2;
+      const jitter = dist > flatR ? (rnd(r * 100 + s) - 0.5) * 2.2 : 0;
+      const h = islandHeightAt(dist, radius, flatR, peak) + jitter * (dist / radius);
+      const x = Math.cos(ang) * dist, z = Math.sin(ang) * dist;
+      positions.push(x, h, z);
+      const col = colorForHeight(h, peak);
+      colors.push(col.r, col.g, col.b);
+    }
+  }
+  for (let r = 0; r < rings; r++) {
+    for (let s = 0; s < segs; s++) {
+      const a = r * (segs + 1) + s, b = a + segs + 1, c = a + 1, d = b + 1;
+      indices.push(a, b, c, c, b, d);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  const mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
+  mesh.position.set(cx, 0, cz);
+  flightScene.add(mesh);
+
+  if (hasRunway) {
+    const runwayGeo = new THREE.PlaneGeometry(14, flatR * 1.7);
+    const runway = new THREE.Mesh(runwayGeo, new THREE.MeshLambertMaterial({ color: 0x3a3a3f }));
+    runway.rotation.x = -Math.PI / 2;
+    runway.position.set(cx, 0.45, cz);
+    flightScene.add(runway);
+    for (let i = -6; i <= 6; i++) {
+      const dash = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 4), new THREE.MeshBasicMaterial({ color: 0xf0f0f0 }));
+      dash.rotation.x = -Math.PI / 2;
+      dash.position.set(cx, 0.46, cz + i * (flatR * 1.7 / 13));
+      flightScene.add(dash);
+    }
+    const tower = new THREE.Mesh(new THREE.BoxGeometry(3, 8, 3), new THREE.MeshLambertMaterial({ color: 0xd8d8d8 }));
+    tower.position.set(cx + flatR * 0.9, 4.4, cz);
+    flightScene.add(tower);
+  } else if (rnd(999) > 0.4) {
+    const palmCount = 2 + Math.floor(rnd(1001) * 3);
+    for (let p = 0; p < palmCount; p++) {
+      const pang = rnd(2000 + p) * Math.PI * 2;
+      const pdist = flatR * (0.2 + rnd(3000 + p) * 0.6);
+      const px = cx + Math.cos(pang) * pdist, pz = cz + Math.sin(pang) * pdist;
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.18, 2.6, 6), new THREE.MeshLambertMaterial({ color: 0x6b4a2f }));
+      trunk.position.set(px, 1.3, pz);
+      flightScene.add(trunk);
+      const leaves = new THREE.Mesh(new THREE.ConeGeometry(1.1, 1.4, 6), new THREE.MeshLambertMaterial({ color: 0x3f8f4a }));
+      leaves.position.set(px, 2.9, pz);
+      flightScene.add(leaves);
+    }
+  }
+
+  return { cx, cz, radius, flatR };
+}
+
+const islands = [];
+const GRID_N = 10, CELL = 620;
+let missionSeedCounter = 0;
+for (let row = 0; row < GRID_N; row++) {
+  for (let col = 0; col < GRID_N; col++) {
+    const isStart = row === 9 && col === 5;
+    const isEnd = row === 0 && col === 5;
+    const seed = 100 + row * GRID_N + col;
+    function jrnd(off) { const s = Math.sin(seed * 12.9898 + off * 78.233) * 43758.5453; return s - Math.floor(s); }
+    const jitterX = (jrnd(1) - 0.5) * (CELL * 0.35);
+    const jitterZ = (jrnd(2) - 0.5) * (CELL * 0.35);
+    const cx = (col - (GRID_N - 1) / 2) * CELL + jitterX;
+    const cz = (row - (GRID_N - 1) / 2) * CELL + jitterZ;
+    let radius, flatR, peak;
+    if (isStart || isEnd) { radius = 95; flatR = 32; peak = 22; }
+    else { radius = 35 + jrnd(3) * 65; flatR = radius * 0.35; peak = 8 + jrnd(4) * 20; }
+    const island = makeIsland(cx, cz, radius, flatR, peak, seed, isStart || isEnd);
+    islands.push(island);
+    if (isStart) islands.islandA = island;
+    if (isEnd) islands.islandB = island;
+  }
+}
+const islandA = islands.islandA;
+const islandB = islands.islandB;
+
+function terrainHeightAt(x, z) {
+  for (const isl of islands) {
+    const d = Math.hypot(x - isl.cx, z - isl.cz);
+    if (d < isl.radius) return islandHeightAt(d, isl.radius, isl.flatR, 22);
+  }
+  return 0;
+}
+
+const beaconTex = makeRadialTexture("rgba(120,220,255,1)", "rgba(120,220,255,0)", 128);
+const beacon = new THREE.Sprite(new THREE.SpriteMaterial({ map: beaconTex, transparent: true, depthWrite: false }));
+beacon.scale.set(40, 40, 1);
+beacon.position.set(islandB.cx, 60, islandB.cz);
+flightScene.add(beacon);
+
+// ---------- plane model ----------
+function buildPlane() {
+  const group = new THREE.Group();
+  const bodyMat = new THREE.MeshPhongMaterial({ color: 0xf3f3f6, shininess: 40 });
+  const accentMat = new THREE.MeshPhongMaterial({ color: 0x2a5fd9, shininess: 40 });
+  const darkMat = new THREE.MeshPhongMaterial({ color: 0x181c22, shininess: 20 });
+
+  const fuselage = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 9, 16), bodyMat);
+  fuselage.rotation.x = Math.PI / 2;
+  group.add(fuselage);
+
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.9, 1.8, 16), bodyMat);
+  nose.rotation.x = -Math.PI / 2;
+  nose.position.z = -5.4;
+  group.add(nose);
+
+  const stripe = new THREE.Mesh(new THREE.CylinderGeometry(0.93, 0.93, 9, 16, 1, true, -0.5, 0.9), accentMat);
+  stripe.rotation.x = Math.PI / 2;
+  group.add(stripe);
+
+  const cockpit = new THREE.Mesh(new THREE.SphereGeometry(0.75, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), darkMat);
+  cockpit.position.set(0, 0.35, -4.2);
+  group.add(cockpit);
+
+  const wingGeo = new THREE.BoxGeometry(9.5, 0.15, 1.6);
+  const wing = new THREE.Mesh(wingGeo, bodyMat);
+  wing.position.set(0, -0.1, 0.4);
+  group.add(wing);
+
+  const tailWing = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.12, 1), bodyMat);
+  tailWing.position.set(0, 0.5, 4.3);
+  group.add(tailWing);
+  const tailFin = new THREE.Mesh(new THREE.BoxGeometry(0.12, 1.6, 1.4), accentMat);
+  tailFin.position.set(0, 1.1, 4.3);
+  group.add(tailFin);
+
+  for (const side of [-1, 1]) {
+    const engine = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 1.8, 12), darkMat);
+    engine.rotation.x = Math.PI / 2;
+    engine.position.set(side * 3.2, -0.7, 0.5);
+    group.add(engine);
+  }
+
+  return group;
+}
+const planeMesh = buildPlane();
+flightScene.add(planeMesh);
+
+// ---------- flight state ----------
+const plane = {
+  x: islandA.cx, y: 3, z: islandA.cz + 20,
+  yaw: 0, pitch: 0, roll: 0,
+  throttle: 0.35, speed: 14,
+  crashed: false, landed: false,
+};
+const MIN_SPEED = 8, MAX_SPEED = 60;
+
+function planeForward() {
+  return new THREE.Vector3(
+    -Math.sin(plane.yaw) * Math.cos(plane.pitch),
+    Math.sin(plane.pitch),
+    -Math.cos(plane.yaw) * Math.cos(plane.pitch)
+  );
+}
+
+// engine sound
+let audioCtx = null, engineOsc = null, engineGain = null;
+function ensureAudio() {
+  if (audioCtx) return;
+  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  engineOsc = audioCtx.createOscillator();
+  engineOsc.type = "sawtooth";
+  engineOsc.frequency.value = 60;
+  const filter = audioCtx.createBiquadFilter();
+  filter.type = "lowpass";
+  filter.frequency.value = 400;
+  engineGain = audioCtx.createGain();
+  engineGain.gain.value = 0.05;
+  engineOsc.connect(filter).connect(engineGain).connect(audioCtx.destination);
+  engineOsc.start();
+}
+
+// ---------- cabin interior scene ----------
+const cabinAmbient = new THREE.AmbientLight(0x556077, 0.7);
+cabinScene.add(cabinAmbient);
+const cabinLight1 = new THREE.PointLight(0xfff2d8, 0.9, 14);
+cabinLight1.position.set(0, 2.4, 0);
+cabinScene.add(cabinLight1);
+const cabinLight2 = cabinLight1.clone();
+cabinLight2.position.set(0, 2.4, -8);
+cabinScene.add(cabinLight2);
+
+const CABIN_LEN = 18, CABIN_W = 3.6, CABIN_H = 2.4;
+const cabinMat = new THREE.MeshLambertMaterial({ color: 0xd7d3c9 });
+const cabinFloor = new THREE.Mesh(new THREE.PlaneGeometry(CABIN_W, CABIN_LEN), new THREE.MeshLambertMaterial({ color: 0x8f8378 }));
+cabinFloor.rotation.x = -Math.PI / 2;
+cabinFloor.position.set(0, 0, 0);
+cabinScene.add(cabinFloor);
+const cabinCeil = cabinFloor.clone();
+cabinCeil.rotation.x = Math.PI / 2;
+cabinCeil.position.y = CABIN_H;
+cabinScene.add(cabinCeil);
+for (const side of [-1, 1]) {
+  const wall = new THREE.Mesh(new THREE.PlaneGeometry(CABIN_LEN, CABIN_H), cabinMat);
+  wall.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2;
+  wall.position.set(side * CABIN_W / 2, CABIN_H / 2, 0);
+  cabinScene.add(wall);
+  const windowMat = new THREE.MeshBasicMaterial({ color: 0x8fd0ff });
+  for (let i = -7; i <= 7; i += 2) {
+    const win = new THREE.Mesh(new THREE.CircleGeometry(0.28, 16), windowMat);
+    win.position.set(side * (CABIN_W / 2 - 0.02), 1.5, i);
+    win.rotation.y = side > 0 ? -Math.PI / 2 : Math.PI / 2;
+    cabinScene.add(win);
+  }
+}
+const endWallFront = new THREE.Mesh(new THREE.PlaneGeometry(CABIN_W, CABIN_H), cabinMat);
+endWallFront.position.set(0, CABIN_H / 2, -CABIN_LEN / 2);
+cabinScene.add(endWallFront);
+const endWallBack = endWallFront.clone();
+endWallBack.rotation.y = Math.PI;
+endWallBack.position.set(0, CABIN_H / 2, CABIN_LEN / 2);
+cabinScene.add(endWallBack);
+
+function makeSeat(x, z) {
+  const seat = new THREE.Group();
+  const seatMat = new THREE.MeshLambertMaterial({ color: 0x2a3c66 });
+  const base = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.45, 0.5), seatMat);
+  base.position.y = 0.25;
+  seat.add(base);
+  const back = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.7, 0.12), seatMat);
+  back.position.set(0, 0.75, -0.19);
+  seat.add(back);
+  seat.position.set(x, 0, z);
+  return seat;
+}
+for (let row = -6; row <= 4; row += 1.5) {
+  cabinScene.add(makeSeat(-0.9, row));
+  cabinScene.add(makeSeat(0.9, row));
+}
+
+function makeNPC(color) {
+  const g = new THREE.Group();
+  const skin = new THREE.MeshLambertMaterial({ color: 0xd9b48c });
+  const cloth = new THREE.MeshLambertMaterial({ color });
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 1.05, 10), cloth);
+  body.position.y = 1.0;
+  g.add(body);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 12), skin);
+  head.position.y = 1.68;
+  g.add(head);
+  return g;
+}
+
+const npcs = [
+  {
+    name: "Co-Pilot Rae", mesh: makeNPC(0x2a5fd9), pos: [0, 0, -CABIN_LEN / 2 + 1.2],
+    lines: ["Winds look calm up ahead — good day for it.", "Keep an eye on your throttle near the island, easy does it.", "Runway's dead ahead once you clear the ridge."],
+  },
+  {
+    name: "Flight Attendant Mo", mesh: makeNPC(0xd94a3a), pos: [-1.3, 0, -1],
+    lines: ["Can I get you anything before we start our descent?", "Nice flying out there — smooth as glass.", "Just buzz if you need anything, captain."],
+  },
+  {
+    name: "Passenger Tomas", mesh: makeNPC(0x3a7a4a), pos: [1.3, 0, 3],
+    lines: ["First time flying this route — it's gorgeous out there.", "Is that the island already? Wow, that was fast.", "Thanks for the smooth ride, captain."],
+  },
+];
+for (const n of npcs) {
+  n.mesh.position.set(n.pos[0], n.pos[1], n.pos[2]);
+  n.dialogueIndex = 0;
+  cabinScene.add(n.mesh);
+}
+
+// ---------- shared player / mode state ----------
+let mode = "flying";
+const cabinPlayer = { x: 0, z: 5, yaw: Math.PI, pitch: 0 };
+const keys = {};
+window.addEventListener("keydown", (e) => {
+  keys[e.code] = true;
+  if (e.code === "KeyC") toggleMode();
+  if (e.code === "KeyE" && mode === "cabin") tryTalk();
+});
+window.addEventListener("keyup", (e) => { keys[e.code] = false; });
+
+let locked = false;
+function toggleMode() {
+  if (plane.crashed || plane.landed) return;
+  if (mode === "flying") {
+    mode = "cabin";
+    document.getElementById("crosshair").style.display = "block";
+    const result = renderer.domElement.requestPointerLock();
+    if (result && result.catch) result.catch(() => {});
+  } else {
+    mode = "flying";
+    document.getElementById("crosshair").style.display = "none";
+    document.getElementById("dialogueBox").classList.remove("show");
+    document.getElementById("cabinPrompt").classList.remove("show");
+    if (document.pointerLockElement) document.exitPointerLock();
+  }
+}
+
+document.addEventListener("pointerlockchange", () => {
+  locked = document.pointerLockElement === renderer.domElement;
+});
+document.addEventListener("mousemove", (e) => {
+  if (!locked || mode !== "cabin") return;
+  cabinPlayer.yaw -= e.movementX * 0.0022;
+  cabinPlayer.pitch -= e.movementY * 0.0022;
+  cabinPlayer.pitch = Math.max(-1.1, Math.min(1.1, cabinPlayer.pitch));
+});
+
+let nearestNPC = null;
+function tryTalk() {
+  if (!nearestNPC) return;
+  const box = document.getElementById("dialogueBox");
+  document.getElementById("dlgName").textContent = nearestNPC.name;
+  document.getElementById("dlgLine").textContent = nearestNPC.lines[nearestNPC.dialogueIndex % nearestNPC.lines.length];
+  nearestNPC.dialogueIndex++;
+  box.classList.add("show");
+  clearTimeout(box._t);
+  box._t = setTimeout(() => box.classList.remove("show"), 3400);
+}
+
+// ---------- start / end overlays ----------
+const startOverlay = document.getElementById("startOverlay");
+const endOverlay = document.getElementById("endOverlay");
+document.getElementById("startBtn").addEventListener("click", () => {
+  ensureAudio();
+  startOverlay.style.display = "none";
+  document.getElementById("missionText").classList.add("show");
+  setTimeout(() => document.getElementById("missionText").classList.remove("show"), 5000);
+});
+document.getElementById("restartBtn").addEventListener("click", () => location.reload());
+
+function endFlight(success) {
+  if (plane.crashed || plane.landed) return;
+  if (success) plane.landed = true; else plane.crashed = true;
+  if (document.pointerLockElement) document.exitPointerLock();
+  document.getElementById("endTitle").textContent = success ? "Landed Safely" : "You Crashed";
+  document.getElementById("endStats").textContent = success
+    ? "Nice landing, captain. You made it to the island."
+    : "The plane went down before reaching the runway. Try again.";
+  endOverlay.style.display = "flex";
+}
+
+// ---------- main loop ----------
+let lastTime = performance.now();
+function animate() {
+  requestAnimationFrame(animate);
+  const now = performance.now();
+  const dt = Math.min(0.05, (now - lastTime) / 1000);
+  lastTime = now;
+
+  for (const c of clouds) {
+    c.sprite.position.x += c.drift * dt;
+    if (c.sprite.position.x > 2000) c.sprite.position.x = -2000;
+  }
+  const posArr = oceanGeo.getAttribute("position");
+  const t = now * 0.0006;
+  for (let i = 0; i < posArr.count; i++) {
+    const bx = oceanBase[i * 3], bz = oceanBase[i * 3 + 2];
+    posArr.setY(i, Math.sin(bx * 0.02 + t) * 0.6 + Math.cos(bz * 0.017 + t * 1.3) * 0.6);
+  }
+  posArr.needsUpdate = true;
+
+  if (mode === "flying" && !plane.crashed && !plane.landed) {
+    const pitchInput = (keys["KeyS"] ? 1 : 0) - (keys["KeyW"] ? 1 : 0);
+    const turnInput = (keys["KeyD"] ? 1 : 0) - (keys["KeyA"] ? 1 : 0);
+    const thrUp = keys["ShiftLeft"] || keys["ShiftRight"];
+    const thrDown = keys["Space"];
+
+    plane.pitch += pitchInput * 0.9 * dt;
+    plane.pitch = Math.max(-1.0, Math.min(1.0, plane.pitch));
+    if (turnInput !== 0) {
+      plane.roll += turnInput * 1.6 * dt;
+    } else {
+      plane.roll *= (1 - 1.8 * dt);
+    }
+    plane.roll = Math.max(-1.0, Math.min(1.0, plane.roll));
+    plane.yaw += -plane.roll * 0.6 * dt;
+
+    if (thrUp) plane.throttle += 0.5 * dt;
+    if (thrDown) plane.throttle -= 0.5 * dt;
+    plane.throttle = Math.max(0, Math.min(1, plane.throttle));
+    const targetSpeed = MIN_SPEED + plane.throttle * (MAX_SPEED - MIN_SPEED);
+    plane.speed += (targetSpeed - plane.speed) * Math.min(1, dt * 1.2);
+
+    const fwd = planeForward();
+    plane.x += fwd.x * plane.speed * dt;
+    plane.y += fwd.y * plane.speed * dt;
+    plane.z += fwd.z * plane.speed * dt;
+
+    if (engineGain) {
+      engineGain.gain.value = 0.03 + plane.throttle * 0.05;
+      engineOsc.frequency.value = 50 + plane.throttle * 90;
+    }
+
+    planeMesh.position.set(plane.x, plane.y, plane.z);
+    planeMesh.rotation.order = "YXZ";
+    planeMesh.rotation.y = plane.yaw;
+    planeMesh.rotation.x = plane.pitch;
+    planeMesh.rotation.z = -plane.roll;
+
+    const chaseDist = 16, chaseHeight = 5;
+    const desired = new THREE.Vector3(
+      plane.x - fwd.x * chaseDist,
+      plane.y - fwd.y * chaseDist + chaseHeight,
+      plane.z - fwd.z * chaseDist
+    );
+    camera.position.lerp(desired, Math.min(1, dt * 4));
+    const lookTarget = new THREE.Vector3(plane.x + fwd.x * 12, plane.y + fwd.y * 12 + 1, plane.z + fwd.z * 12);
+    camera.lookAt(lookTarget);
+
+    sunLight.position.copy(sunSprite.position).add(new THREE.Vector3(plane.x, 0, plane.z));
+
+    const groundH = terrainHeightAt(plane.x, plane.z);
+    const distToB = Math.hypot(plane.x - islandB.cx, plane.z - islandB.cz);
+    const onRunwayB = distToB < islandB.flatR * 1.6;
+    if (plane.y <= groundH + 1.0) {
+      if (onRunwayB && plane.speed < 22 && Math.abs(plane.pitch) < 0.3 && Math.abs(plane.roll) < 0.4) {
+        endFlight(true);
+      } else if (groundH > 0.5 || plane.y <= 0.3) {
+        endFlight(false);
+      }
+    }
+
+    document.getElementById("altVal").textContent = Math.max(0, Math.round((plane.y - groundH) * 3.28)) + " ft";
+    document.getElementById("spdVal").textContent = Math.round(plane.speed * 9) + " kt";
+    document.getElementById("distVal").textContent = Math.round(distToB) + " m";
+    document.getElementById("hdgVal").textContent = String(Math.round(((plane.yaw * 180 / Math.PI) % 360 + 360) % 360)).padStart(3, "0") + "°";
+    document.getElementById("throttleFill").style.height = Math.round(plane.throttle * 100) + "%";
+  }
+
+  if (mode === "cabin") {
+    const forward = (keys["KeyW"] ? 1 : 0) - (keys["KeyS"] ? 1 : 0);
+    const strafe = (keys["KeyD"] ? 1 : 0) - (keys["KeyA"] ? 1 : 0);
+    const sinYaw = Math.sin(cabinPlayer.yaw), cosYaw = Math.cos(cabinPlayer.yaw);
+    let mx = 0, mz = 0;
+    if (forward !== 0 || strafe !== 0) {
+      const len = Math.hypot(forward, strafe) || 1;
+      const fx = -sinYaw * forward, fz = -cosYaw * forward;
+      const sx = cosYaw * strafe, sz = -sinYaw * strafe;
+      mx = (fx + sx) / len * 2.6 * dt;
+      mz = (fz + sz) / len * 2.6 * dt;
+    }
+    cabinPlayer.x = Math.max(-CABIN_W / 2 + 0.4, Math.min(CABIN_W / 2 - 0.4, cabinPlayer.x + mx));
+    cabinPlayer.z = Math.max(-CABIN_LEN / 2 + 0.5, Math.min(CABIN_LEN / 2 - 0.5, cabinPlayer.z + mz));
+
+    camera.position.set(cabinPlayer.x, 1.6, cabinPlayer.z);
+    camera.rotation.order = "YXZ";
+    camera.rotation.y = cabinPlayer.yaw;
+    camera.rotation.x = cabinPlayer.pitch;
+
+    nearestNPC = null;
+    let bestDist = 1.8;
+    for (const n of npcs) {
+      const d = Math.hypot(cabinPlayer.x - n.mesh.position.x, cabinPlayer.z - n.mesh.position.z);
+      if (d < bestDist) { bestDist = d; nearestNPC = n; }
+    }
+    const prompt = document.getElementById("cabinPrompt");
+    if (nearestNPC) {
+      prompt.textContent = "Press E to talk to " + nearestNPC.name;
+      prompt.classList.add("show");
+    } else {
+      prompt.classList.remove("show");
+    }
+  }
+
+  renderer.render(mode === "cabin" ? cabinScene : flightScene, camera);
+}
+animate();
+
+window.addEventListener("resize", () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+}
+</script>
+</body>
+</html>

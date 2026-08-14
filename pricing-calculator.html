@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>POD Pricing Calculator</title>
+<style>
+:root {
+  --bg: #f4f7fb;
+  --white: #ffffff;
+  --navy: #10203f;
+  --text: #1a2340;
+  --text-dim: #64708a;
+  --border: #e1e7f2;
+  --accent: #1d4ed8;
+  --accent-dim: #e3edff;
+  --good: #0f9d58;
+  --good-dim: #e3f7ec;
+  --bad: #d93025;
+  --bad-dim: #fdeaea;
+  --radius: 14px;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  background: var(--bg); color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+  padding: 40px 20px 80px;
+}
+.container { max-width: 880px; margin: 0 auto; }
+header { text-align: center; margin-bottom: 32px; }
+header h1 { font-size: 1.8rem; color: var(--navy); letter-spacing: -0.02em; margin-bottom: 8px; }
+header p { color: var(--text-dim); font-size: 1rem; }
+
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+@media (max-width: 760px) { .grid { grid-template-columns: 1fr; } }
+
+.panel { background: var(--white); border: 1px solid var(--border); border-radius: var(--radius); padding: 26px; }
+.panel h2 { font-size: 1.05rem; margin-bottom: 18px; color: var(--navy); }
+
+.field { margin-bottom: 16px; }
+.field label { display: block; font-size: 0.85rem; color: var(--text-dim); margin-bottom: 6px; font-weight: 600; }
+.field .input-wrap { position: relative; }
+.field .prefix { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--text-dim); font-size: 0.95rem; }
+.field input[type="number"] {
+  width: 100%; padding: 11px 12px 11px 26px; border: 1px solid var(--border); border-radius: 10px;
+  font-size: 0.98rem; color: var(--text); background: var(--bg);
+}
+.field.no-prefix input { padding-left: 12px; }
+.field input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+.toggle-row { display: flex; align-items: center; justify-content: space-between; padding: 10px 0; border-top: 1px solid var(--border); font-size: 0.9rem; }
+.toggle-row:first-of-type { border-top: none; }
+.switch { position: relative; width: 42px; height: 24px; }
+.switch input { opacity: 0; width: 0; height: 0; }
+.slider { position: absolute; inset: 0; background: #ccd4e4; border-radius: 999px; cursor: pointer; transition: 0.2s; }
+.slider::before { content: ""; position: absolute; width: 18px; height: 18px; left: 3px; top: 3px; background: white; border-radius: 50%; transition: 0.2s; }
+.switch input:checked + .slider { background: var(--accent); }
+.switch input:checked + .slider::before { transform: translateX(18px); }
+
+.result-panel { background: var(--navy); color: white; }
+.result-panel h2 { color: white; }
+.big-price { display: flex; align-items: baseline; gap: 8px; margin-bottom: 20px; }
+.big-price input {
+  background: transparent; border: none; border-bottom: 2px solid rgba(255,255,255,0.3);
+  color: white; font-size: 2.4rem; font-weight: 800; width: 160px; padding: 4px 0;
+}
+.big-price input:focus { outline: none; border-bottom-color: white; }
+.big-price span { font-size: 2.2rem; font-weight: 800; opacity: 0.9; }
+
+.breakdown { display: flex; flex-direction: column; gap: 8px; font-size: 0.88rem; margin-bottom: 20px; }
+.breakdown .row { display: flex; justify-content: space-between; color: rgba(255,255,255,0.75); }
+.breakdown .row.total { color: white; font-weight: 700; border-top: 1px solid rgba(255,255,255,0.2); padding-top: 8px; margin-top: 4px; }
+
+.profit-card { background: rgba(255,255,255,0.08); border-radius: 12px; padding: 18px; text-align: center; margin-bottom: 18px; }
+.profit-card .amount { font-size: 2rem; font-weight: 800; }
+.profit-card .amount.negative { color: #ff8a80; }
+.profit-card .amount.positive { color: #7ee0a8; }
+.profit-card .label { font-size: 0.8rem; opacity: 0.75; margin-top: 4px; }
+
+.suggest { border-top: 1px solid rgba(255,255,255,0.2); padding-top: 16px; }
+.suggest label { display: block; font-size: 0.82rem; opacity: 0.8; margin-bottom: 8px; }
+.suggest-row { display: flex; gap: 8px; }
+.suggest-row input { flex: 1; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.25); color: white; border-radius: 10px; padding: 9px 12px; }
+.suggest-row button { background: white; color: var(--navy); border: none; border-radius: 10px; padding: 9px 16px; font-weight: 700; cursor: pointer; font-size: 0.85rem; }
+.suggest-row button:hover { opacity: 0.9; }
+
+.note { text-align: center; color: var(--text-dim); font-size: 0.8rem; margin-top: 28px; max-width: 560px; margin-left: auto; margin-right: auto; }
+</style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>Print-on-Demand Pricing Calculator</h1>
+    <p>Figure out what to charge on Etsy after Printify costs and Etsy fees.</p>
+  </header>
+
+  <div class="grid">
+    <div class="panel">
+      <h2>Your costs</h2>
+      <div class="field">
+        <label for="productCost">Printify product cost</label>
+        <div class="input-wrap"><span class="prefix">$</span><input type="number" id="productCost" value="12.50" step="0.01"></div>
+      </div>
+      <div class="field">
+        <label for="shippingCost">Printify shipping cost (what you pay)</label>
+        <div class="input-wrap"><span class="prefix">$</span><input type="number" id="shippingCost" value="4.50" step="0.01"></div>
+      </div>
+      <div class="field">
+        <label for="shippingCharged">Shipping you charge the customer</label>
+        <div class="input-wrap"><span class="prefix">$</span><input type="number" id="shippingCharged" value="4.50" step="0.01"></div>
+      </div>
+
+      <h2 style="margin-top:22px;">Etsy fees</h2>
+      <div class="toggle-row">
+        <span>Listing fee ($0.20 flat)</span>
+        <label class="switch"><input type="checkbox" id="listingFeeToggle" checked><span class="slider"></span></label>
+      </div>
+      <div class="toggle-row">
+        <span>Transaction fee (6.5%)</span>
+        <label class="switch"><input type="checkbox" id="transactionFeeToggle" checked><span class="slider"></span></label>
+      </div>
+      <div class="toggle-row">
+        <span>Payment processing (3% + $0.25)</span>
+        <label class="switch"><input type="checkbox" id="paymentFeeToggle" checked><span class="slider"></span></label>
+      </div>
+      <div class="toggle-row">
+        <span>Offsite Ads fee (15%, if attributed)</span>
+        <label class="switch"><input type="checkbox" id="adsFeeToggle"><span class="slider"></span></label>
+      </div>
+    </div>
+
+    <div class="panel result-panel">
+      <h2>Set your price</h2>
+      <div class="big-price"><span>$</span><input type="number" id="priceInput" value="24.99" step="0.01"></div>
+
+      <div class="profit-card">
+        <div class="amount" id="profitAmount">$0.00</div>
+        <div class="label">Profit per sale &middot; <span id="marginPct">0%</span> margin</div>
+      </div>
+
+      <div class="breakdown" id="breakdown"></div>
+
+      <div class="suggest">
+        <label>Suggest a price for a target profit margin</label>
+        <div class="suggest-row">
+          <input type="number" id="targetMargin" value="30" step="1">
+          <button id="suggestBtn">Set price for %</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <p class="note">Etsy fee rates are approximate US defaults as of this writing — Etsy changes these periodically, and rates vary by country. Double check current rates in your Etsy shop's Fees & Payment settings before relying on this for real pricing decisions.</p>
+</div>
+
+<script>
+const els = {
+  productCost: document.getElementById('productCost'),
+  shippingCost: document.getElementById('shippingCost'),
+  shippingCharged: document.getElementById('shippingCharged'),
+  listingFeeToggle: document.getElementById('listingFeeToggle'),
+  transactionFeeToggle: document.getElementById('transactionFeeToggle'),
+  paymentFeeToggle: document.getElementById('paymentFeeToggle'),
+  adsFeeToggle: document.getElementById('adsFeeToggle'),
+  priceInput: document.getElementById('priceInput'),
+  profitAmount: document.getElementById('profitAmount'),
+  marginPct: document.getElementById('marginPct'),
+  breakdown: document.getElementById('breakdown'),
+  targetMargin: document.getElementById('targetMargin'),
+  suggestBtn: document.getElementById('suggestBtn'),
+};
+
+const RATES = { listing: 0.20, transaction: 0.065, payment: 0.03, paymentFlat: 0.25, ads: 0.15 };
+
+function num(el) { return parseFloat(el.value) || 0; }
+
+function feeRateTotal() {
+  let r = 0;
+  if (els.transactionFeeToggle.checked) r += RATES.transaction;
+  if (els.paymentFeeToggle.checked) r += RATES.payment;
+  if (els.adsFeeToggle.checked) r += RATES.ads;
+  return r;
+}
+
+function calculate() {
+  const price = num(els.priceInput);
+  const shipCharged = num(els.shippingCharged);
+  const revenue = price + shipCharged;
+
+  const productCost = num(els.productCost);
+  const shipCost = num(els.shippingCost);
+  const listingFee = els.listingFeeToggle.checked ? RATES.listing : 0;
+  const transactionFee = els.transactionFeeToggle.checked ? revenue * RATES.transaction : 0;
+  const paymentFee = els.paymentFeeToggle.checked ? revenue * RATES.payment + RATES.paymentFlat : 0;
+  const adsFee = els.adsFeeToggle.checked ? revenue * RATES.ads : 0;
+
+  const totalFees = productCost + shipCost + listingFee + transactionFee + paymentFee + adsFee;
+  const profit = revenue - totalFees;
+  const margin = revenue > 0 ? (profit / revenue) * 100 : 0;
+
+  els.profitAmount.textContent = (profit < 0 ? '-$' : '$') + Math.abs(profit).toFixed(2);
+  els.profitAmount.className = 'amount ' + (profit >= 0 ? 'positive' : 'negative');
+  els.marginPct.textContent = margin.toFixed(1) + '%';
+
+  els.breakdown.innerHTML = `
+    <div class="row"><span>Revenue (price + shipping)</span><span>$${revenue.toFixed(2)}</span></div>
+    <div class="row"><span>Printify product cost</span><span>-$${productCost.toFixed(2)}</span></div>
+    <div class="row"><span>Printify shipping cost</span><span>-$${shipCost.toFixed(2)}</span></div>
+    <div class="row"><span>Etsy listing fee</span><span>-$${listingFee.toFixed(2)}</span></div>
+    <div class="row"><span>Etsy transaction fee (6.5%)</span><span>-$${transactionFee.toFixed(2)}</span></div>
+    <div class="row"><span>Payment processing</span><span>-$${paymentFee.toFixed(2)}</span></div>
+    <div class="row"><span>Offsite Ads fee</span><span>-$${adsFee.toFixed(2)}</span></div>
+    <div class="row total"><span>Profit per sale</span><span>${profit < 0 ? '-$' : '$'}${Math.abs(profit).toFixed(2)}</span></div>
+  `;
+}
+
+function suggestPriceForMargin() {
+  const targetMarginPct = num(els.targetMargin) / 100;
+  const shipCharged = num(els.shippingCharged);
+  const productCost = num(els.productCost);
+  const shipCost = num(els.shippingCost);
+  const listingFee = els.listingFeeToggle.checked ? RATES.listing : 0;
+  const paymentFlat = els.paymentFeeToggle.checked ? RATES.paymentFlat : 0;
+  const f = feeRateTotal();
+
+  const fixedCosts = productCost + shipCost + listingFee + paymentFlat;
+  const revenue = fixedCosts / (1 - f - targetMarginPct);
+  const price = revenue - shipCharged;
+
+  if (!isFinite(price) || price < 0) {
+    els.priceInput.value = '0.00';
+  } else {
+    els.priceInput.value = price.toFixed(2);
+  }
+  calculate();
+}
+
+['input', 'change'].forEach(evt => {
+  Object.values(els).forEach(el => {
+    if (el.tagName === 'INPUT') el.addEventListener(evt, calculate);
+  });
+});
+
+els.suggestBtn.addEventListener('click', suggestPriceForMargin);
+
+calculate();
+</script>
+</body>
+</html>
